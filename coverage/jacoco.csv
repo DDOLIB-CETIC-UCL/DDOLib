@@ -213,7 +213,7 @@ io.github.ddolib-cetic-ucl:ddolib,org.ddolib.examples.nolayer.knapsack,KSModel,0
 io.github.ddolib-cetic-ucl:ddolib,org.ddolib.examples.nolayer.knapsack,KSFlb,0,125,0,8,0,25,0,7,0,3
 io.github.ddolib-cetic-ucl:ddolib,org.ddolib.examples.nolayer.knapsack,KSState,0,26,0,0,0,3,0,2,0,2
 io.github.ddolib-cetic-ucl:ddolib,org.ddolib.layered.solving.ddo.core.solver,RestrictionSolver,37,299,6,8,8,68,6,10,2,7
-io.github.ddolib-cetic-ucl:ddolib,org.ddolib.layered.solving.ddo.core.solver,SequentialSolver,93,767,28,60,18,176,22,38,2,14
+io.github.ddolib-cetic-ucl:ddolib,org.ddolib.layered.solving.ddo.core.solver,SequentialSolver,101,759,29,59,19,175,23,37,2,14
 io.github.ddolib-cetic-ucl:ddolib,org.ddolib.layered.solving.ddo.core.solver,ExactSolver,57,249,2,6,11,61,4,8,2,6
 io.github.ddolib-cetic-ucl:ddolib,org.ddolib.layered.solving.ddo.core.solver,RelaxationSolver,38,263,7,3,9,61,7,7,2,7
 io.github.ddolib-cetic-ucl:ddolib,org.ddolib.layered.solver,Solution,12,114,0,14,2,25,2,13,2,6

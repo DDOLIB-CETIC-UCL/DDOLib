@@ -303,8 +303,8 @@ public final class SequentialSolver&lt;T&gt; implements Solver {
 <span class="fc" id="L303">            compilation.stopCriterion = stopCriterion(limit, statistics);</span>
 <span class="fc" id="L304">            DecisionDiagram&lt;T&gt; relaxedMdd = new LinkedDecisionDiagram&lt;&gt;(compilation);</span>
 <span class="fc" id="L305">            relaxedMdd.compile();</span>
-<span class="fc bfc" id="L306" title="All 2 branches covered.">            if (relaxedMdd.isInterrupted()) {</span>
-<span class="fc" id="L307">                return stopSearch(sub, withNodes(statistics, relaxedMdd));</span>
+<span class="pc bpc" id="L306" title="1 of 2 branches missed.">            if (relaxedMdd.isInterrupted()) {</span>
+<span class="nc" id="L307">                return stopSearch(sub, withNodes(statistics, relaxedMdd));</span>
             }
 <span class="fc" id="L309">            statistics = withNodes(statistics, relaxedMdd)</span>
 <span class="fc" id="L310">                    .addNbFastLowerBoundPruning(relaxedMdd.nbFastLowerBoundPruning())</span>
