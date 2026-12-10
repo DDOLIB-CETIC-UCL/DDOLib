@@ -1,16 +1,5 @@
 package org.ddolib.layered.solving.astar.core.solver;
 
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.Optional;
-import java.util.PriorityQueue;
-import java.util.Set;
-import java.util.function.BiConsumer;
-import java.util.function.Predicate;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 import org.ddolib.common.solver.stat.AstarStats;
 import org.ddolib.common.solver.stat.SearchStatistics;
 import org.ddolib.common.solver.stat.SearchStatus;
@@ -20,17 +9,19 @@ import org.ddolib.common.util.StateAndDepth;
 import org.ddolib.common.util.debug.DebugLevel;
 import org.ddolib.common.util.verbosity.VerboseMode;
 import org.ddolib.common.util.verbosity.VerbosityLevel;
-import org.ddolib.layered.modeling.DefaultFastLowerBound;
-import org.ddolib.layered.modeling.DominanceChecker;
-import org.ddolib.layered.modeling.FastLowerBound;
-import org.ddolib.layered.modeling.Model;
-import org.ddolib.layered.modeling.Problem;
+import org.ddolib.layered.modeling.*;
 import org.ddolib.layered.solver.Solution;
 import org.ddolib.layered.solver.Solver;
 import org.ddolib.layered.solving.ddo.core.Decision;
 import org.ddolib.layered.solving.ddo.core.SubProblem;
 import org.ddolib.layered.solving.ddo.core.heuristics.variable.VariableHeuristic;
 import org.ddolib.layered.util.debug.DebugUtil;
+
+import java.util.*;
+import java.util.function.BiConsumer;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /**
  * A* solver implementation for decision-diagram based optimization models.
@@ -45,10 +36,6 @@ public final class AStarSolver<T> implements Solver {
 
     // The problem we want to minimize
     private final Problem<T> problem;
-    /** Number of nodes whose successors were computed since the beginning of the search. */
-    private long nbExpanded = 0;
-    /** Number of successors computed (before any pruning) since the beginning of the search. */
-    private long nbGenerated = 0;
     // A suitable lb for the problem we want to minimize
     private final FastLowerBound<T> lb;
     // A heuristic to choose the next variable to branch on
@@ -63,7 +50,6 @@ public final class AStarSolver<T> implements Solver {
     private final PriorityQueue<SubProblem<T>> open =
             new PriorityQueue<>(Comparator.comparingDouble(SubProblem<T>::f));
     private final SubProblem<T> root;
-
     /**
      * Verbosity level of the solver, i.e. what is printed during the search.
      *
@@ -76,16 +62,21 @@ public final class AStarSolver<T> implements Solver {
      * </ul>
      */
     private final VerbosityLevel verbosityLevel;
-
     private final VerboseMode verboseMode;
-
     /**
      * The debug level of the compilation to add additional checks (see {@link DebugLevel} for
      * details).
      */
     private final DebugLevel debugLevel;
-
     private final boolean defaultLowerBoundValue;
+    /**
+     * Number of nodes whose successors were computed since the beginning of the search.
+     */
+    private long nbExpanded = 0;
+    /**
+     * Number of successors computed (before any pruning) since the beginning of the search.
+     */
+    private long nbGenerated = 0;
     // Statistics
     private AstarStats statistics;
     // Value of the best known upper bound.
@@ -120,7 +111,7 @@ public final class AStarSolver<T> implements Solver {
      * search. For testing purpose, this constructor assumes that the path to the given node has 0
      * length.
      *
-     * @param model all parameters needed ton configure the solver
+     * @param model   all parameters needed ton configure the solver
      * @param rootKey the state and the depth from which start the search
      */
     private AStarSolver(Model<T> model, StateAndDepth<T> rootKey) {
@@ -167,7 +158,9 @@ public final class AStarSolver<T> implements Solver {
         }
     }
 
-    /** Runs the search, see {@link #minimize}. */
+    /**
+     * Runs the search, see {@link #minimize}.
+     */
     private Solution search(
             Predicate<SearchStatistics> limit, BiConsumer<int[], SearchStatistics> onSolution) {
         statistics = new AstarStats(System.currentTimeMillis(), bestUB);
@@ -219,18 +212,14 @@ public final class AStarSolver<T> implements Solver {
 
             closed.put(subKey, sub.f());
 
-            // sub can only lead to less good solution
-            if (sub.f() + 1e-10 > bestUB) {
-                statistics = statistics.incrementNbFastLowerBoundPruning();
-                continue;
-            }
-
             if (sub.getPath().size() == problem.nbVars()) { // target node reached
                 assert (sub.getValue() == sub.f());
                 bestSol = Optional.of(sub.getPath());
                 bestUB = sub.getValue();
                 break;
-            } else if (sub.getPath().size() < problem.nbVars()) {
+            } else if (sub.f() + 1e-10 > bestUB) {  // sub can only lead to less good solution
+                statistics = statistics.incrementNbFastLowerBoundPruning();
+            } else {
                 verboseMode.currentSubProblem(statistics.nbIterations(), sub);
                 addChildren(sub, onSolution);
             }
@@ -392,6 +381,7 @@ public final class AStarSolver<T> implements Solver {
                                 .updateBestBound(bestBound())
                                 .updateNodeCounts(nbExpanded, nbGenerated)
                                 .updateStatus(SearchStatus.SAT);
+
                 onSolution.accept(constructSolution(path), statistics);
                 verboseMode.newBest(bestUB);
             }
@@ -400,7 +390,9 @@ public final class AStarSolver<T> implements Solver {
         statistics = statistics.updateValidChildrenPercent(nbGeneratedChildren, nbSelectedChildren);
     }
 
-    /** Checks if the lower bound of explored nodes of the search is admissible. */
+    /**
+     * Checks if the lower bound of explored nodes of the search is admissible.
+     */
     private void checkFLBAdmissibility() {
 
         HashSet<StateAndDepth<T>> toCheck = new HashSet<>(closed.keySet());

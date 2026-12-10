@@ -1,14 +1,11 @@
 package org.ddolib.examples.layered.tsptw;
 
+import org.ddolib.common.util.io.SolutionPrinter;
+import org.ddolib.layered.modeling.*;
+import org.ddolib.layered.solver.Solution;
+
 import java.io.IOException;
 import java.nio.file.Path;
-import org.ddolib.common.util.io.SolutionPrinter;
-import org.ddolib.layered.modeling.DominanceChecker;
-import org.ddolib.layered.modeling.Model;
-import org.ddolib.layered.modeling.Problem;
-import org.ddolib.layered.modeling.SimpleDominanceChecker;
-import org.ddolib.layered.modeling.Solvers;
-import org.ddolib.layered.solver.Solution;
 
 /**
  * The Traveling Salesman Problem with Time Windows (TSP with Time Windows) with AsTar. Main class
@@ -43,13 +40,14 @@ import org.ddolib.layered.solver.Solution;
  */
 public class TSPTWAstarMain {
 
-    private TSPTWAstarMain() {}
+    private TSPTWAstarMain() {
+    }
 
     /**
      * Entry point for running the A* solver on a TSPTW instance.
      *
      * @param args optional command-line arguments: the first argument can be the path to a TSPTW
-     *     instance file.
+     *             instance file.
      * @throws IOException if there is an error reading the input instance file
      */
     public static void main(String[] args) throws IOException {
