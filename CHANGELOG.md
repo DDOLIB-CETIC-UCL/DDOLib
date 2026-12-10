@@ -65,8 +65,8 @@ This file documents the DDOLib changes.
   lines are accepted. A truncated or invalid file now raises an `IOException` naming the file.
 - MSCT: `MSCTDominance.getKey()` returned `0`, so that each state was compared with all the
   states of its layer, although only states with the same remaining jobs can dominate each other.
-  The key is now the set of remaining jobs, like `SMICDominance`. The pruning is unchanged; DDO
-  (width 100, 20 s) is 1.6 to 2.4 times faster on the instances it solves (14 tasks: 12.6 s to
+  The key is now the set of remaining jobs, like `SMICDominance`. The pruning is unchanged; DDO (width 100, 20 s) is 1.6
+  to 2.4 times faster on the instances it solves (14 tasks: 12.6 s to
   5.3 s) and does 1.3 to 7 times more iterations on the others, with a smaller gap. The number of
   solved instances is unchanged. `MispDominance.getKey()` keeps a single key, required by a
   dominance by inclusion; its Javadoc documents the cost of this choice.
@@ -87,8 +87,8 @@ This file documents the DDOLib changes.
   cost of the best open node, which is not a lower bound when costs can be negative (maximization
   problems modeled with negated profits): the reported gap could be smaller than the true gap.
   This cost is now only used when `Problem.hasNonNegativeCosts()` is `true`; otherwise no bound is
-  known and the gap is infinite. The no-layer ACS also did not detect the default fast lower bound
-  (it returns 0, not `Integer.MIN_VALUE`).
+  known and the gap is infinite. The no-layer ACS also did not detect the default fast lower bound (it returns 0, not
+  `Integer.MIN_VALUE`).
 - LNS: the dominance checker is now obtained once and cleared before each compilation, as in the
   DDO solver. Previously the LNS called `LnsModel.dominance()` at each compilation and never
   cleared the checker: when a model returned always the same checker, the states remembered from
@@ -106,6 +106,7 @@ This file documents the DDOLib changes.
 - No-layer ACS: a better solution found while generating children now updates the incumbent in
   the statistics and is reported to the `onSolution` callback. Previously only the internal upper
   bound was updated.
+- A* solvers: the optimal solution could be pruned, the solvers had to empty the frontier to stop
 
 ## [0.2.0] - 26/10/2026
 

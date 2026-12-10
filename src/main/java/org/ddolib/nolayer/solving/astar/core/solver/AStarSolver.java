@@ -1,15 +1,5 @@
 package org.ddolib.nolayer.solving.astar.core.solver;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Optional;
-import java.util.PriorityQueue;
-import java.util.function.BiConsumer;
-import java.util.function.Predicate;
 import org.ddolib.common.solver.stat.AstarStats;
 import org.ddolib.common.solver.stat.SearchStatistics;
 import org.ddolib.common.solver.stat.SearchStatus;
@@ -17,14 +7,14 @@ import org.ddolib.common.solver.stopcriterion.MemoryLimitException;
 import org.ddolib.common.util.debug.DebugLevel;
 import org.ddolib.common.util.verbosity.VerboseMode;
 import org.ddolib.common.util.verbosity.VerbosityLevel;
-import org.ddolib.nolayer.modeling.DefaultFastLowerBound;
-import org.ddolib.nolayer.modeling.FastLowerBound;
-import org.ddolib.nolayer.modeling.Model;
-import org.ddolib.nolayer.modeling.NoLayerDominanceChecker;
-import org.ddolib.nolayer.modeling.Problem;
+import org.ddolib.nolayer.modeling.*;
 import org.ddolib.nolayer.solver.Solution;
 import org.ddolib.nolayer.solver.Solver;
 import org.ddolib.nolayer.util.debug.DebugUtil;
+
+import java.util.*;
+import java.util.function.BiConsumer;
+import java.util.function.Predicate;
 
 /**
  * A* solver implementation for no-layer decision-diagram based optimization models.
@@ -38,10 +28,6 @@ import org.ddolib.nolayer.util.debug.DebugUtil;
 public final class AStarSolver<T> implements Solver {
 
     private final Problem<T> problem;
-    /** Number of nodes whose successors were computed since the beginning of the search. */
-    private long nbExpanded = 0;
-    /** Number of successors computed (before any pruning) since the beginning of the search. */
-    private long nbGenerated = 0;
     private final FastLowerBound<T> lb;
     private final HashMap<T, Double> closed;
     private final HashMap<T, Double> present;
@@ -51,8 +37,15 @@ public final class AStarSolver<T> implements Solver {
     private final SubProblem<T> root;
     private final VerboseMode verboseMode;
     private final DebugLevel debugLevel;
-
     private final boolean defaultLowerBoundValue;
+    /**
+     * Number of nodes whose successors were computed since the beginning of the search.
+     */
+    private long nbExpanded = 0;
+    /**
+     * Number of successors computed (before any pruning) since the beginning of the search.
+     */
+    private long nbGenerated = 0;
     private AstarStats statistics;
     private double bestUB;
     private Optional<List<Integer>> bestSol;
@@ -124,7 +117,9 @@ public final class AStarSolver<T> implements Solver {
         }
     }
 
-    /** Runs the search, see {@link #minimize}. */
+    /**
+     * Runs the search, see {@link #minimize}.
+     */
     private Solution search(
             Predicate<SearchStatistics> limit,
             BiConsumer<List<Integer>, SearchStatistics> onSolution) {
@@ -171,16 +166,13 @@ public final class AStarSolver<T> implements Solver {
 
             closed.put(state, sub.f());
 
-            if (sub.f() + 1e-10 > bestUB) {
-                statistics = statistics.incrementNbFastLowerBoundPruning();
-                continue;
-            }
-
             if (problem.isTarget(state)) {
                 // target reached
                 bestSol = Optional.of(sub.getPath());
                 bestUB = sub.getValue();
                 break; // Because it's A*, the first target reached is optimal
+            } else if (sub.f() + 1e-10 > bestUB) {
+                statistics = statistics.incrementNbFastLowerBoundPruning();
             } else {
                 addChildren(sub, onSolution);
             }
