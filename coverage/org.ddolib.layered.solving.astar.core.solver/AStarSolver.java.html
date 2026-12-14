@@ -1,16 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AStarSolver.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">io.github.ddolib-cetic-ucl:ddolib</a> &gt; <a href="index.source.html" class="el_package">org.ddolib.layered.solving.astar.core.solver</a> &gt; <span class="el_source">AStarSolver.java</span></div><h1>AStarSolver.java</h1><pre class="source lang-java linenums">package org.ddolib.layered.solving.astar.core.solver;
 
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.Optional;
-import java.util.PriorityQueue;
-import java.util.Set;
-import java.util.function.BiConsumer;
-import java.util.function.Predicate;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 import org.ddolib.common.solver.stat.AstarStats;
 import org.ddolib.common.solver.stat.SearchStatistics;
 import org.ddolib.common.solver.stat.SearchStatus;
@@ -20,17 +9,19 @@ import org.ddolib.common.util.StateAndDepth;
 import org.ddolib.common.util.debug.DebugLevel;
 import org.ddolib.common.util.verbosity.VerboseMode;
 import org.ddolib.common.util.verbosity.VerbosityLevel;
-import org.ddolib.layered.modeling.DefaultFastLowerBound;
-import org.ddolib.layered.modeling.DominanceChecker;
-import org.ddolib.layered.modeling.FastLowerBound;
-import org.ddolib.layered.modeling.Model;
-import org.ddolib.layered.modeling.Problem;
+import org.ddolib.layered.modeling.*;
 import org.ddolib.layered.solver.Solution;
 import org.ddolib.layered.solver.Solver;
 import org.ddolib.layered.solving.ddo.core.Decision;
 import org.ddolib.layered.solving.ddo.core.SubProblem;
 import org.ddolib.layered.solving.ddo.core.heuristics.variable.VariableHeuristic;
 import org.ddolib.layered.util.debug.DebugUtil;
+
+import java.util.*;
+import java.util.function.BiConsumer;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /**
  * A* solver implementation for decision-diagram based optimization models.
@@ -41,14 +32,10 @@ import org.ddolib.layered.util.debug.DebugUtil;
  *
  * @param &lt;T&gt; type of states handled by the model
  */
-<span class="fc" id="L44">public final class AStarSolver&lt;T&gt; implements Solver {</span>
+<span class="fc" id="L35">public final class AStarSolver&lt;T&gt; implements Solver {</span>
 
     // The problem we want to minimize
     private final Problem&lt;T&gt; problem;
-    /** Number of nodes whose successors were computed since the beginning of the search. */
-<span class="fc" id="L49">    private long nbExpanded = 0;</span>
-    /** Number of successors computed (before any pruning) since the beginning of the search. */
-<span class="fc" id="L51">    private long nbGenerated = 0;</span>
     // A suitable lb for the problem we want to minimize
     private final FastLowerBound&lt;T&gt; lb;
     // A heuristic to choose the next variable to branch on
@@ -60,10 +47,9 @@ import org.ddolib.layered.util.debug.DebugUtil;
     // The dominance object that will be used to prune the search space.
     private final DominanceChecker&lt;T&gt; dominance;
     // The priority queue containing the open subproblems by decreasing f = g + h (lower-bound
-<span class="fc" id="L63">    private final PriorityQueue&lt;SubProblem&lt;T&gt;&gt; open =</span>
-<span class="fc" id="L64">            new PriorityQueue&lt;&gt;(Comparator.comparingDouble(SubProblem&lt;T&gt;::f));</span>
+<span class="fc" id="L50">    private final PriorityQueue&lt;SubProblem&lt;T&gt;&gt; open =</span>
+<span class="fc" id="L51">            new PriorityQueue&lt;&gt;(Comparator.comparingDouble(SubProblem&lt;T&gt;::f));</span>
     private final SubProblem&lt;T&gt; root;
-
     /**
      * Verbosity level of the solver, i.e. what is printed during the search.
      *
@@ -76,16 +62,21 @@ import org.ddolib.layered.util.debug.DebugUtil;
      * &lt;/ul&gt;
      */
     private final VerbosityLevel verbosityLevel;
-
     private final VerboseMode verboseMode;
-
     /**
      * The debug level of the compilation to add additional checks (see {@link DebugLevel} for
      * details).
      */
     private final DebugLevel debugLevel;
-
     private final boolean defaultLowerBoundValue;
+    /**
+     * Number of nodes whose successors were computed since the beginning of the search.
+     */
+<span class="fc" id="L75">    private long nbExpanded = 0;</span>
+    /**
+     * Number of successors computed (before any pruning) since the beginning of the search.
+     */
+<span class="fc" id="L79">    private long nbGenerated = 0;</span>
     // Statistics
     private AstarStats statistics;
     // Value of the best known upper bound.
@@ -98,46 +89,46 @@ import org.ddolib.layered.util.debug.DebugUtil;
      *
      * @param model the model to solve
      */
-<span class="fc" id="L101">    public AStarSolver(Model&lt;T&gt; model) {</span>
-<span class="fc" id="L102">        this.problem = model.problem();</span>
-<span class="fc" id="L103">        this.varh = model.variableHeuristic();</span>
-<span class="fc" id="L104">        this.lb = model.lowerBound();</span>
-<span class="fc" id="L105">        this.dominance = model.dominance();</span>
-<span class="fc" id="L106">        Optional&lt;Solution&gt; init = Solver.initialSolution(model);</span>
-<span class="fc" id="L107">        this.bestUB = init.map(Solution::value).orElse(Double.POSITIVE_INFINITY);</span>
-<span class="fc" id="L108">        this.bestSol = init.map(Solution::decisions);</span>
-<span class="fc" id="L109">        this.present = new HashMap&lt;&gt;();</span>
-<span class="fc" id="L110">        this.closed = new HashMap&lt;&gt;();</span>
-<span class="fc" id="L111">        this.verbosityLevel = model.verbosityLevel();</span>
-<span class="fc" id="L112">        this.verboseMode = new VerboseMode(this.verbosityLevel, 500L);</span>
-<span class="fc" id="L113">        this.debugLevel = model.debugMode();</span>
-<span class="fc" id="L114">        this.root = constructRoot(problem.initialState(), problem.initialValue(), 0);</span>
-<span class="fc" id="L115">        this.defaultLowerBoundValue = this.lb instanceof DefaultFastLowerBound&lt;T&gt;;</span>
-<span class="fc" id="L116">    }</span>
+<span class="fc" id="L92">    public AStarSolver(Model&lt;T&gt; model) {</span>
+<span class="fc" id="L93">        this.problem = model.problem();</span>
+<span class="fc" id="L94">        this.varh = model.variableHeuristic();</span>
+<span class="fc" id="L95">        this.lb = model.lowerBound();</span>
+<span class="fc" id="L96">        this.dominance = model.dominance();</span>
+<span class="fc" id="L97">        Optional&lt;Solution&gt; init = Solver.initialSolution(model);</span>
+<span class="fc" id="L98">        this.bestUB = init.map(Solution::value).orElse(Double.POSITIVE_INFINITY);</span>
+<span class="fc" id="L99">        this.bestSol = init.map(Solution::decisions);</span>
+<span class="fc" id="L100">        this.present = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L101">        this.closed = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L102">        this.verbosityLevel = model.verbosityLevel();</span>
+<span class="fc" id="L103">        this.verboseMode = new VerboseMode(this.verbosityLevel, 500L);</span>
+<span class="fc" id="L104">        this.debugLevel = model.debugMode();</span>
+<span class="fc" id="L105">        this.root = constructRoot(problem.initialState(), problem.initialValue(), 0);</span>
+<span class="fc" id="L106">        this.defaultLowerBoundValue = this.lb instanceof DefaultFastLowerBound&lt;T&gt;;</span>
+<span class="fc" id="L107">    }</span>
 
     /**
      * Internal constructor used for debug. The solver start the search from a node of the main
      * search. For testing purpose, this constructor assumes that the path to the given node has 0
      * length.
      *
-     * @param model all parameters needed ton configure the solver
+     * @param model   all parameters needed ton configure the solver
      * @param rootKey the state and the depth from which start the search
      */
-<span class="fc" id="L126">    private AStarSolver(Model&lt;T&gt; model, StateAndDepth&lt;T&gt; rootKey) {</span>
-<span class="fc" id="L127">        this.problem = model.problem();</span>
-<span class="fc" id="L128">        this.varh = model.variableHeuristic();</span>
-<span class="fc" id="L129">        this.lb = model.lowerBound();</span>
-<span class="fc" id="L130">        this.dominance = model.dominance();</span>
-<span class="fc" id="L131">        this.bestUB = Double.POSITIVE_INFINITY;</span>
-<span class="fc" id="L132">        this.bestSol = Optional.empty();</span>
-<span class="fc" id="L133">        this.present = new HashMap&lt;&gt;();</span>
-<span class="fc" id="L134">        this.closed = new HashMap&lt;&gt;();</span>
-<span class="fc" id="L135">        this.verbosityLevel = VerbosityLevel.SILENT;</span>
-<span class="fc" id="L136">        this.verboseMode = new VerboseMode(VerbosityLevel.SILENT, 500);</span>
-<span class="fc" id="L137">        this.debugLevel = DebugLevel.OFF;</span>
-<span class="fc" id="L138">        this.root = constructRoot(rootKey.state(), 0, rootKey.depth());</span>
-<span class="fc" id="L139">        this.defaultLowerBoundValue = this.lb instanceof DefaultFastLowerBound&lt;T&gt;;</span>
-<span class="fc" id="L140">    }</span>
+<span class="fc" id="L117">    private AStarSolver(Model&lt;T&gt; model, StateAndDepth&lt;T&gt; rootKey) {</span>
+<span class="fc" id="L118">        this.problem = model.problem();</span>
+<span class="fc" id="L119">        this.varh = model.variableHeuristic();</span>
+<span class="fc" id="L120">        this.lb = model.lowerBound();</span>
+<span class="fc" id="L121">        this.dominance = model.dominance();</span>
+<span class="fc" id="L122">        this.bestUB = Double.POSITIVE_INFINITY;</span>
+<span class="fc" id="L123">        this.bestSol = Optional.empty();</span>
+<span class="fc" id="L124">        this.present = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L125">        this.closed = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L126">        this.verbosityLevel = VerbosityLevel.SILENT;</span>
+<span class="fc" id="L127">        this.verboseMode = new VerboseMode(VerbosityLevel.SILENT, 500);</span>
+<span class="fc" id="L128">        this.debugLevel = DebugLevel.OFF;</span>
+<span class="fc" id="L129">        this.root = constructRoot(rootKey.state(), 0, rootKey.depth());</span>
+<span class="fc" id="L130">        this.defaultLowerBoundValue = this.lb instanceof DefaultFastLowerBound&lt;T&gt;;</span>
+<span class="fc" id="L131">    }</span>
 
     /**
      * {@inheritDoc}
@@ -152,117 +143,115 @@ import org.ddolib.layered.util.debug.DebugUtil;
     public Solution minimize(
             Predicate&lt;SearchStatistics&gt; limit, BiConsumer&lt;int[], SearchStatistics&gt; onSolution) {
         try {
-<span class="fc" id="L155">            return search(limit, onSolution);</span>
-<span class="fc" id="L156">        } catch (OutOfMemoryError | MemoryLimitException e) {</span>
+<span class="fc" id="L146">            return search(limit, onSolution);</span>
+<span class="fc" id="L147">        } catch (OutOfMemoryError | MemoryLimitException e) {</span>
             // free the memory of the search before building the result
-<span class="fc" id="L158">            open.clear();</span>
-<span class="fc" id="L159">            present.clear();</span>
-<span class="fc" id="L160">            closed.clear();</span>
-<span class="fc" id="L161">            statistics =</span>
+<span class="fc" id="L149">            open.clear();</span>
+<span class="fc" id="L150">            present.clear();</span>
+<span class="fc" id="L151">            closed.clear();</span>
+<span class="fc" id="L152">            statistics =</span>
                     statistics
-<span class="fc" id="L163">                            .updateTime(System.currentTimeMillis())</span>
-<span class="fc" id="L164">                            .updateStatus(SearchStatus.MEMOUT)</span>
-<span class="fc" id="L165">                            .updateNodeCounts(nbExpanded, nbGenerated);</span>
-<span class="fc" id="L166">            return new Solution(bestSolution(), statistics);</span>
+<span class="fc" id="L154">                            .updateTime(System.currentTimeMillis())</span>
+<span class="fc" id="L155">                            .updateStatus(SearchStatus.MEMOUT)</span>
+<span class="fc" id="L156">                            .updateNodeCounts(nbExpanded, nbGenerated);</span>
+<span class="fc" id="L157">            return new Solution(bestSolution(), statistics);</span>
         }
     }
 
-    /** Runs the search, see {@link #minimize}. */
+    /**
+     * Runs the search, see {@link #minimize}.
+     */
     private Solution search(
             Predicate&lt;SearchStatistics&gt; limit, BiConsumer&lt;int[], SearchStatistics&gt; onSolution) {
-<span class="fc" id="L173">        statistics = new AstarStats(System.currentTimeMillis(), bestUB);</span>
-<span class="fc bfc" id="L174" title="All 2 branches covered.">        if (bestSol.isPresent()) { // initial solution provided by the model</span>
-<span class="fc" id="L175">            statistics = statistics.updateStatus(SearchStatus.SAT);</span>
+<span class="fc" id="L166">        statistics = new AstarStats(System.currentTimeMillis(), bestUB);</span>
+<span class="fc bfc" id="L167" title="All 2 branches covered.">        if (bestSol.isPresent()) { // initial solution provided by the model</span>
+<span class="fc" id="L168">            statistics = statistics.updateStatus(SearchStatus.SAT);</span>
         }
-<span class="fc" id="L177">        nbExpanded = 0;</span>
-<span class="fc" id="L178">        nbGenerated = 0;</span>
-<span class="fc" id="L179">        open.add(root);</span>
-<span class="fc" id="L180">        present.put(new StateAndDepth&lt;&gt;(root.getState(), root.getDepth()), root.f());</span>
-<span class="fc bfc" id="L181" title="All 2 branches covered.">        while (!open.isEmpty()) {</span>
+<span class="fc" id="L170">        nbExpanded = 0;</span>
+<span class="fc" id="L171">        nbGenerated = 0;</span>
+<span class="fc" id="L172">        open.add(root);</span>
+<span class="fc" id="L173">        present.put(new StateAndDepth&lt;&gt;(root.getState(), root.getDepth()), root.f());</span>
+<span class="fc bfc" id="L174" title="All 2 branches covered.">        while (!open.isEmpty()) {</span>
             // -- debug, stat, verbosity, stopping  ---
-<span class="fc" id="L183">            verboseMode.detailedSearchState(</span>
-<span class="fc" id="L184">                    statistics.nbIterations(),</span>
-<span class="fc" id="L185">                    open.size(),</span>
+<span class="fc" id="L176">            verboseMode.detailedSearchState(</span>
+<span class="fc" id="L177">                    statistics.nbIterations(),</span>
+<span class="fc" id="L178">                    open.size(),</span>
                     bestUB,
-<span class="fc" id="L187">                    open.peek().getLowerBound(),</span>
-<span class="fc" id="L188">                    100 * gap());</span>
+<span class="fc" id="L180">                    open.peek().getLowerBound(),</span>
+<span class="fc" id="L181">                    100 * gap());</span>
 
-<span class="fc" id="L190">            statistics =</span>
+<span class="fc" id="L183">            statistics =</span>
                     statistics
-<span class="fc" id="L192">                            .incrementNbIter()</span>
-<span class="fc" id="L193">                            .updateFrontierMaxSize(open.size())</span>
-<span class="fc" id="L194">                            .updateTime(System.currentTimeMillis())</span>
-<span class="fc" id="L195">                            .updateGap(gap())</span>
-<span class="fc" id="L196">                            .updateBestBound(bestBound())</span>
-<span class="fc" id="L197">                            .updateNodeCounts(nbExpanded, nbGenerated);</span>
+<span class="fc" id="L185">                            .incrementNbIter()</span>
+<span class="fc" id="L186">                            .updateFrontierMaxSize(open.size())</span>
+<span class="fc" id="L187">                            .updateTime(System.currentTimeMillis())</span>
+<span class="fc" id="L188">                            .updateGap(gap())</span>
+<span class="fc" id="L189">                            .updateBestBound(bestBound())</span>
+<span class="fc" id="L190">                            .updateNodeCounts(nbExpanded, nbGenerated);</span>
 
-<span class="fc bfc" id="L199" title="All 2 branches covered.">            if (limit.test(statistics)) { // user-defined stopping criterion</span>
-<span class="fc" id="L200">                statistics = statistics.updateNodeCounts(nbExpanded, nbGenerated);</span>
-<span class="fc" id="L201">                return new Solution(bestSolution(), statistics);</span>
+<span class="fc bfc" id="L192" title="All 2 branches covered.">            if (limit.test(statistics)) { // user-defined stopping criterion</span>
+<span class="fc" id="L193">                statistics = statistics.updateNodeCounts(nbExpanded, nbGenerated);</span>
+<span class="fc" id="L194">                return new Solution(bestSolution(), statistics);</span>
             }
             // -- end debug, stat, verbosity, stopping  ---
 
-<span class="fc" id="L205">            SubProblem&lt;T&gt; sub = open.poll();</span>
+<span class="fc" id="L198">            SubProblem&lt;T&gt; sub = open.poll();</span>
             // if the new state is dominated, we skip it
-<span class="pc bpc" id="L207" title="1 of 2 branches missed.">            if (sub.getState() != null</span>
-<span class="fc bfc" id="L208" title="All 2 branches covered.">                    &amp;&amp; dominance.updateDominance(sub.getState(), sub.getDepth(), sub.getValue())) {</span>
-<span class="fc" id="L209">                statistics = statistics.incrementNbDominancePruning();</span>
-<span class="fc" id="L210">                continue;</span>
+<span class="pc bpc" id="L200" title="1 of 2 branches missed.">            if (sub.getState() != null</span>
+<span class="fc bfc" id="L201" title="All 2 branches covered.">                    &amp;&amp; dominance.updateDominance(sub.getState(), sub.getDepth(), sub.getValue())) {</span>
+<span class="fc" id="L202">                statistics = statistics.incrementNbDominancePruning();</span>
+<span class="fc" id="L203">                continue;</span>
             }
-<span class="fc" id="L212">            StateAndDepth&lt;T&gt; subKey = new StateAndDepth&lt;&gt;(sub.getState(), sub.getDepth());</span>
-<span class="fc" id="L213">            present.remove(subKey);</span>
+<span class="fc" id="L205">            StateAndDepth&lt;T&gt; subKey = new StateAndDepth&lt;&gt;(sub.getState(), sub.getDepth());</span>
+<span class="fc" id="L206">            present.remove(subKey);</span>
 
             // The current node has been explored. We can skip it.
-<span class="fc bfc" id="L216" title="All 2 branches covered.">            if (closed.containsKey(subKey)) {</span>
-<span class="fc" id="L217">                continue;</span>
+<span class="fc bfc" id="L209" title="All 2 branches covered.">            if (closed.containsKey(subKey)) {</span>
+<span class="fc" id="L210">                continue;</span>
             }
 
-<span class="fc" id="L220">            closed.put(subKey, sub.f());</span>
+<span class="fc" id="L213">            closed.put(subKey, sub.f());</span>
 
-            // sub can only lead to less good solution
-<span class="fc bfc" id="L223" title="All 2 branches covered.">            if (sub.f() + 1e-10 &gt; bestUB) {</span>
-<span class="fc" id="L224">                statistics = statistics.incrementNbFastLowerBoundPruning();</span>
-<span class="fc" id="L225">                continue;</span>
+<span class="fc bfc" id="L215" title="All 2 branches covered.">            if (sub.getPath().size() == problem.nbVars()) { // target node reached</span>
+<span class="pc bpc" id="L216" title="1 of 2 branches missed.">                assert (sub.getValue() == sub.f());</span>
+<span class="fc" id="L217">                bestSol = Optional.of(sub.getPath());</span>
+<span class="fc" id="L218">                bestUB = sub.getValue();</span>
+<span class="fc" id="L219">                break;</span>
+<span class="fc bfc" id="L220" title="All 2 branches covered.">            } else if (sub.f() + 1e-10 &gt; bestUB) {  // sub can only lead to less good solution</span>
+<span class="fc" id="L221">                statistics = statistics.incrementNbFastLowerBoundPruning();</span>
+            } else {
+<span class="fc" id="L223">                verboseMode.currentSubProblem(statistics.nbIterations(), sub);</span>
+<span class="fc" id="L224">                addChildren(sub, onSolution);</span>
             }
+<span class="fc" id="L226">        }</span>
 
-<span class="fc bfc" id="L228" title="All 2 branches covered.">            if (sub.getPath().size() == problem.nbVars()) { // target node reached</span>
-<span class="pc bpc" id="L229" title="1 of 2 branches missed.">                assert (sub.getValue() == sub.f());</span>
-<span class="fc" id="L230">                bestSol = Optional.of(sub.getPath());</span>
-<span class="fc" id="L231">                bestUB = sub.getValue();</span>
-<span class="fc" id="L232">                break;</span>
-<span class="pc bpc" id="L233" title="1 of 2 branches missed.">            } else if (sub.getPath().size() &lt; problem.nbVars()) {</span>
-<span class="fc" id="L234">                verboseMode.currentSubProblem(statistics.nbIterations(), sub);</span>
-<span class="fc" id="L235">                addChildren(sub, onSolution);</span>
-            }
-<span class="fc" id="L237">        }</span>
-
-<span class="fc bfc" id="L239" title="All 2 branches covered.">        if (debugLevel != DebugLevel.OFF) {</span>
-<span class="fc" id="L240">            checkFLBAdmissibility();</span>
+<span class="fc bfc" id="L228" title="All 2 branches covered.">        if (debugLevel != DebugLevel.OFF) {</span>
+<span class="fc" id="L229">            checkFLBAdmissibility();</span>
         }
 
-<span class="fc" id="L243">        statistics = statistics.updateTime(System.currentTimeMillis());</span>
-<span class="fc bfc" id="L244" title="All 2 branches covered.">        if (bestSol.isPresent()) {</span>
-<span class="fc" id="L245">            statistics = statistics.updateStatus(SearchStatus.OPTIMAL).updateIncumbent(bestUB, 0);</span>
+<span class="fc" id="L232">        statistics = statistics.updateTime(System.currentTimeMillis());</span>
+<span class="fc bfc" id="L233" title="All 2 branches covered.">        if (bestSol.isPresent()) {</span>
+<span class="fc" id="L234">            statistics = statistics.updateStatus(SearchStatus.OPTIMAL).updateIncumbent(bestUB, 0);</span>
         } else {
-<span class="fc" id="L247">            statistics = statistics.updateStatus(SearchStatus.UNSAT);</span>
+<span class="fc" id="L236">            statistics = statistics.updateStatus(SearchStatus.UNSAT);</span>
         }
 
-<span class="fc" id="L250">        statistics = statistics.updateNodeCounts(nbExpanded, nbGenerated);</span>
-<span class="fc" id="L251">        return new Solution(bestSolution(), statistics);</span>
+<span class="fc" id="L239">        statistics = statistics.updateNodeCounts(nbExpanded, nbGenerated);</span>
+<span class="fc" id="L240">        return new Solution(bestSolution(), statistics);</span>
     }
 
     @Override
     public Optional&lt;Double&gt; bestValue() {
-<span class="fc bfc" id="L256" title="All 2 branches covered.">        if (bestSol.isPresent()) {</span>
-<span class="fc" id="L257">            return Optional.of(bestUB);</span>
+<span class="fc bfc" id="L245" title="All 2 branches covered.">        if (bestSol.isPresent()) {</span>
+<span class="fc" id="L246">            return Optional.of(bestUB);</span>
         } else {
-<span class="fc" id="L259">            return Optional.empty();</span>
+<span class="fc" id="L248">            return Optional.empty();</span>
         }
     }
 
     @Override
     public Optional&lt;Set&lt;Decision&gt;&gt; bestSolution() {
-<span class="fc" id="L265">        return bestSol;</span>
+<span class="fc" id="L254">        return bestSol;</span>
     }
 
     /**
@@ -275,10 +264,10 @@ import org.ddolib.layered.util.debug.DebugUtil;
      * @return a lower bound through the node, or {@link Double#NEGATIVE_INFINITY} if unknown
      */
     private double nodeLowerBound(SubProblem&lt;T&gt; node) {
-<span class="fc bfc" id="L278" title="All 2 branches covered.">        if (!defaultLowerBoundValue) {</span>
-<span class="fc" id="L279">            return node.f();</span>
+<span class="fc bfc" id="L267" title="All 2 branches covered.">        if (!defaultLowerBoundValue) {</span>
+<span class="fc" id="L268">            return node.f();</span>
         }
-<span class="fc bfc" id="L281" title="All 2 branches covered.">        return problem.hasNonNegativeCosts() ? node.getValue() : Double.NEGATIVE_INFINITY;</span>
+<span class="fc bfc" id="L270" title="All 2 branches covered.">        return problem.hasNonNegativeCosts() ? node.getValue() : Double.NEGATIVE_INFINITY;</span>
     }
 
     /**
@@ -288,20 +277,20 @@ import org.ddolib.layered.util.debug.DebugUtil;
      * @return a lower bound on the optimal value
      */
     private double bestBound() {
-<span class="pc bpc" id="L291" title="1 of 2 branches missed.">        if (open.isEmpty()) {</span>
-<span class="nc" id="L292">            return bestUB;</span>
+<span class="pc bpc" id="L280" title="1 of 2 branches missed.">        if (open.isEmpty()) {</span>
+<span class="nc" id="L281">            return bestUB;</span>
         }
-<span class="fc" id="L294">        return Math.min(bestUB, nodeLowerBound(open.peek()));</span>
+<span class="fc" id="L283">        return Math.min(bestUB, nodeLowerBound(open.peek()));</span>
     }
 
     private double gap() {
-<span class="fc bfc" id="L298" title="All 2 branches covered.">        if (Double.isInfinite(bestUB)) {</span>
-<span class="fc" id="L299">            return Double.POSITIVE_INFINITY;</span>
-<span class="pc bpc" id="L300" title="1 of 2 branches missed.">        } else if (open.isEmpty()) {</span>
-<span class="nc" id="L301">            return 0.0;</span>
+<span class="fc bfc" id="L287" title="All 2 branches covered.">        if (Double.isInfinite(bestUB)) {</span>
+<span class="fc" id="L288">            return Double.POSITIVE_INFINITY;</span>
+<span class="pc bpc" id="L289" title="1 of 2 branches missed.">        } else if (open.isEmpty()) {</span>
+<span class="nc" id="L290">            return 0.0;</span>
         } else {
-<span class="fc" id="L303">            double globalLB = Math.min(bestUB, nodeLowerBound(open.peek()));</span>
-<span class="fc" id="L304">            return 100 * Math.abs(bestUB - globalLB) / Math.abs(bestUB);</span>
+<span class="fc" id="L292">            double globalLB = Math.min(bestUB, nodeLowerBound(open.peek()));</span>
+<span class="fc" id="L293">            return 100 * Math.abs(bestUB - globalLB) / Math.abs(bestUB);</span>
         }
     }
 
@@ -315,115 +304,118 @@ import org.ddolib.layered.util.debug.DebugUtil;
      * @return the root subproblem
      */
     private SubProblem&lt;T&gt; constructRoot(T state, double value, int depth) {
-<span class="fc" id="L318">        Set&lt;Integer&gt; vars =</span>
-<span class="fc" id="L319">                IntStream.range(depth, problem.nbVars()).boxed().collect(Collectors.toSet());</span>
-<span class="fc" id="L320">        Set&lt;Decision&gt; nullDecisions = new HashSet&lt;&gt;(); // needed for debug mode</span>
-<span class="fc bfc" id="L321" title="All 2 branches covered.">        if (depth != 0) {</span>
-<span class="fc bfc" id="L322" title="All 2 branches covered.">            for (int i = 0; i &lt; depth; i++) {</span>
-<span class="fc" id="L323">                nullDecisions.add(new Decision(i, 0));</span>
+<span class="fc" id="L307">        Set&lt;Integer&gt; vars =</span>
+<span class="fc" id="L308">                IntStream.range(depth, problem.nbVars()).boxed().collect(Collectors.toSet());</span>
+<span class="fc" id="L309">        Set&lt;Decision&gt; nullDecisions = new HashSet&lt;&gt;(); // needed for debug mode</span>
+<span class="fc bfc" id="L310" title="All 2 branches covered.">        if (depth != 0) {</span>
+<span class="fc bfc" id="L311" title="All 2 branches covered.">            for (int i = 0; i &lt; depth; i++) {</span>
+<span class="fc" id="L312">                nullDecisions.add(new Decision(i, 0));</span>
             }
         }
-<span class="fc" id="L326">        return new SubProblem&lt;&gt;(state, value, lb.fastLowerBound(state, vars), nullDecisions);</span>
+<span class="fc" id="L315">        return new SubProblem&lt;&gt;(state, value, lb.fastLowerBound(state, vars), nullDecisions);</span>
     }
 
     // return if a feasible solution was found by expanding children, false otherwise
     private void addChildren(
             SubProblem&lt;T&gt; subProblem, BiConsumer&lt;int[], SearchStatistics&gt; onSolution) {
-<span class="fc" id="L332">        T state = subProblem.getState();</span>
-<span class="fc" id="L333">        int var = subProblem.getPath().size();</span>
-<span class="fc" id="L334">        final Iterator&lt;Integer&gt; domain = problem.domain(state, var);</span>
-<span class="fc" id="L335">        nbExpanded++;</span>
-<span class="fc" id="L336">        int nbGeneratedChildren = 0;</span>
-<span class="fc" id="L337">        int nbSelectedChildren = 0;</span>
-<span class="fc bfc" id="L338" title="All 2 branches covered.">        while (domain.hasNext()) {</span>
-<span class="fc" id="L339">            final int val = domain.next();</span>
-<span class="fc" id="L340">            final Decision decision = new Decision(var, val);</span>
-<span class="fc bfc" id="L341" title="All 2 branches covered.">            if (debugLevel != DebugLevel.OFF) {</span>
-<span class="fc" id="L342">                DebugUtil.checkHashCodeAndEquality(state, decision, problem::transition);</span>
+<span class="fc" id="L321">        T state = subProblem.getState();</span>
+<span class="fc" id="L322">        int var = subProblem.getPath().size();</span>
+<span class="fc" id="L323">        final Iterator&lt;Integer&gt; domain = problem.domain(state, var);</span>
+<span class="fc" id="L324">        nbExpanded++;</span>
+<span class="fc" id="L325">        int nbGeneratedChildren = 0;</span>
+<span class="fc" id="L326">        int nbSelectedChildren = 0;</span>
+<span class="fc bfc" id="L327" title="All 2 branches covered.">        while (domain.hasNext()) {</span>
+<span class="fc" id="L328">            final int val = domain.next();</span>
+<span class="fc" id="L329">            final Decision decision = new Decision(var, val);</span>
+<span class="fc bfc" id="L330" title="All 2 branches covered.">            if (debugLevel != DebugLevel.OFF) {</span>
+<span class="fc" id="L331">                DebugUtil.checkHashCodeAndEquality(state, decision, problem::transition);</span>
             }
-<span class="fc" id="L344">            T newState = problem.transition(state, decision);</span>
-<span class="fc" id="L345">            double cost = problem.transitionCost(state, decision);</span>
-<span class="fc" id="L346">            nbGeneratedChildren++;</span>
-<span class="fc" id="L347">            double g = subProblem.getValue() + cost;</span>
-<span class="fc" id="L348">            Set&lt;Decision&gt; path = new HashSet&lt;&gt;(subProblem.getPath());</span>
-<span class="fc" id="L349">            path.add(decision);</span>
-<span class="fc" id="L350">            double h =</span>
-<span class="fc" id="L351">                    lb.fastLowerBound(newState, SolverUtil.unassignedVars(problem.nbVars(), path));</span>
+<span class="fc" id="L333">            T newState = problem.transition(state, decision);</span>
+<span class="fc" id="L334">            double cost = problem.transitionCost(state, decision);</span>
+<span class="fc" id="L335">            nbGeneratedChildren++;</span>
+<span class="fc" id="L336">            double g = subProblem.getValue() + cost;</span>
+<span class="fc" id="L337">            Set&lt;Decision&gt; path = new HashSet&lt;&gt;(subProblem.getPath());</span>
+<span class="fc" id="L338">            path.add(decision);</span>
+<span class="fc" id="L339">            double h =</span>
+<span class="fc" id="L340">                    lb.fastLowerBound(newState, SolverUtil.unassignedVars(problem.nbVars(), path));</span>
             // h-cost from this state to the target
-<span class="fc" id="L353">            double f = g + h;</span>
+<span class="fc" id="L342">            double f = g + h;</span>
 
             // this child can only lead to less good solution
-<span class="fc bfc" id="L356" title="All 2 branches covered.">            if (f + 1e-10 &gt; bestUB) {</span>
-<span class="fc" id="L357">                statistics = statistics.incrementNbFastLowerBoundPruning();</span>
-<span class="fc" id="L358">                continue;</span>
+<span class="fc bfc" id="L345" title="All 2 branches covered.">            if (f + 1e-10 &gt; bestUB) {</span>
+<span class="fc" id="L346">                statistics = statistics.incrementNbFastLowerBoundPruning();</span>
+<span class="fc" id="L347">                continue;</span>
             }
 
-<span class="fc" id="L361">            SubProblem&lt;T&gt; newSub = new SubProblem&lt;&gt;(newState, g, h, path);</span>
-<span class="pc bpc" id="L362" title="1 of 2 branches missed.">            if (debugLevel == DebugLevel.EXTENDED) {</span>
-<span class="nc" id="L363">                DebugUtil.checkFlbConsistency(subProblem, newSub, cost);</span>
+<span class="fc" id="L350">            SubProblem&lt;T&gt; newSub = new SubProblem&lt;&gt;(newState, g, h, path);</span>
+<span class="pc bpc" id="L351" title="1 of 2 branches missed.">            if (debugLevel == DebugLevel.EXTENDED) {</span>
+<span class="nc" id="L352">                DebugUtil.checkFlbConsistency(subProblem, newSub, cost);</span>
             }
-<span class="fc" id="L365">            StateAndDepth&lt;T&gt; newKey = new StateAndDepth&lt;&gt;(newState, newSub.getDepth());</span>
-<span class="fc" id="L366">            Double presentValue = present.get(newKey);</span>
-<span class="fc bfc" id="L367" title="All 4 branches covered.">            if (presentValue != null &amp;&amp; presentValue &gt; newSub.f()) {</span>
-<span class="fc" id="L368">                open.add(newSub);</span>
-<span class="fc" id="L369">                present.put(newKey, newSub.f());</span>
-<span class="fc" id="L370">                nbSelectedChildren++;</span>
-<span class="fc bfc" id="L371" title="All 2 branches covered.">            } else if (presentValue == null) {</span>
-<span class="fc" id="L372">                Double closedValue = closed.get(newKey);</span>
-<span class="fc bfc" id="L373" title="All 4 branches covered.">                if (closedValue != null &amp;&amp; closedValue &gt; newSub.f()) {</span>
-<span class="fc" id="L374">                    open.add(newSub);</span>
-<span class="fc" id="L375">                    closed.remove(newKey);</span>
-<span class="fc" id="L376">                    present.put(newKey, newSub.f());</span>
-<span class="fc" id="L377">                    nbSelectedChildren++;</span>
-<span class="fc bfc" id="L378" title="All 2 branches covered.">                } else if (closedValue == null) {</span>
-<span class="fc" id="L379">                    open.add(newSub);</span>
-<span class="fc" id="L380">                    present.put(newKey, newSub.f());</span>
-<span class="fc" id="L381">                    nbSelectedChildren++;</span>
+<span class="fc" id="L354">            StateAndDepth&lt;T&gt; newKey = new StateAndDepth&lt;&gt;(newState, newSub.getDepth());</span>
+<span class="fc" id="L355">            Double presentValue = present.get(newKey);</span>
+<span class="fc bfc" id="L356" title="All 4 branches covered.">            if (presentValue != null &amp;&amp; presentValue &gt; newSub.f()) {</span>
+<span class="fc" id="L357">                open.add(newSub);</span>
+<span class="fc" id="L358">                present.put(newKey, newSub.f());</span>
+<span class="fc" id="L359">                nbSelectedChildren++;</span>
+<span class="fc bfc" id="L360" title="All 2 branches covered.">            } else if (presentValue == null) {</span>
+<span class="fc" id="L361">                Double closedValue = closed.get(newKey);</span>
+<span class="fc bfc" id="L362" title="All 4 branches covered.">                if (closedValue != null &amp;&amp; closedValue &gt; newSub.f()) {</span>
+<span class="fc" id="L363">                    open.add(newSub);</span>
+<span class="fc" id="L364">                    closed.remove(newKey);</span>
+<span class="fc" id="L365">                    present.put(newKey, newSub.f());</span>
+<span class="fc" id="L366">                    nbSelectedChildren++;</span>
+<span class="fc bfc" id="L367" title="All 2 branches covered.">                } else if (closedValue == null) {</span>
+<span class="fc" id="L368">                    open.add(newSub);</span>
+<span class="fc" id="L369">                    present.put(newKey, newSub.f());</span>
+<span class="fc" id="L370">                    nbSelectedChildren++;</span>
                 }
             }
 
             // is the new state a solution?
-<span class="pc bpc" id="L386" title="1 of 4 branches missed.">            if (newSub.getPath().size() == problem.nbVars() &amp;&amp; (newSub.getValue() &lt; bestUB)) {</span>
-<span class="pc bpc" id="L387" title="1 of 2 branches missed.">                assert (h == 0.0);</span>
-<span class="fc" id="L388">                bestSol = Optional.of(newSub.getPath());</span>
-<span class="fc" id="L389">                bestUB = newSub.getValue();</span>
-<span class="fc" id="L390">                statistics =</span>
-<span class="fc" id="L391">                        statistics.updateIncumbent(bestUB, gap())</span>
-<span class="fc" id="L392">                                .updateBestBound(bestBound())</span>
-<span class="fc" id="L393">                                .updateNodeCounts(nbExpanded, nbGenerated)</span>
-<span class="fc" id="L394">                                .updateStatus(SearchStatus.SAT);</span>
-<span class="fc" id="L395">                onSolution.accept(constructSolution(path), statistics);</span>
-<span class="fc" id="L396">                verboseMode.newBest(bestUB);</span>
-            }
-<span class="fc" id="L398">        }</span>
-<span class="fc" id="L399">        nbGenerated += nbGeneratedChildren;</span>
-<span class="fc" id="L400">        statistics = statistics.updateValidChildrenPercent(nbGeneratedChildren, nbSelectedChildren);</span>
-<span class="fc" id="L401">    }</span>
+<span class="pc bpc" id="L375" title="1 of 4 branches missed.">            if (newSub.getPath().size() == problem.nbVars() &amp;&amp; (newSub.getValue() &lt; bestUB)) {</span>
+<span class="pc bpc" id="L376" title="1 of 2 branches missed.">                assert (h == 0.0);</span>
+<span class="fc" id="L377">                bestSol = Optional.of(newSub.getPath());</span>
+<span class="fc" id="L378">                bestUB = newSub.getValue();</span>
+<span class="fc" id="L379">                statistics =</span>
+<span class="fc" id="L380">                        statistics.updateIncumbent(bestUB, gap())</span>
+<span class="fc" id="L381">                                .updateBestBound(bestBound())</span>
+<span class="fc" id="L382">                                .updateNodeCounts(nbExpanded, nbGenerated)</span>
+<span class="fc" id="L383">                                .updateStatus(SearchStatus.SAT);</span>
 
-    /** Checks if the lower bound of explored nodes of the search is admissible. */
+<span class="fc" id="L385">                onSolution.accept(constructSolution(path), statistics);</span>
+<span class="fc" id="L386">                verboseMode.newBest(bestUB);</span>
+            }
+<span class="fc" id="L388">        }</span>
+<span class="fc" id="L389">        nbGenerated += nbGeneratedChildren;</span>
+<span class="fc" id="L390">        statistics = statistics.updateValidChildrenPercent(nbGeneratedChildren, nbSelectedChildren);</span>
+<span class="fc" id="L391">    }</span>
+
+    /**
+     * Checks if the lower bound of explored nodes of the search is admissible.
+     */
     private void checkFLBAdmissibility() {
 
-<span class="fc" id="L406">        HashSet&lt;StateAndDepth&lt;T&gt;&gt; toCheck = new HashSet&lt;&gt;(closed.keySet());</span>
-<span class="fc" id="L407">        toCheck.addAll(present.keySet());</span>
-<span class="fc" id="L408">        Model&lt;T&gt; model =</span>
-<span class="fc" id="L409">                new Model&lt;&gt;() {</span>
+<span class="fc" id="L398">        HashSet&lt;StateAndDepth&lt;T&gt;&gt; toCheck = new HashSet&lt;&gt;(closed.keySet());</span>
+<span class="fc" id="L399">        toCheck.addAll(present.keySet());</span>
+<span class="fc" id="L400">        Model&lt;T&gt; model =</span>
+<span class="fc" id="L401">                new Model&lt;&gt;() {</span>
                     @Override
                     public Problem&lt;T&gt; problem() {
-<span class="fc" id="L412">                        return problem;</span>
+<span class="fc" id="L404">                        return problem;</span>
                     }
 
                     @Override
                     public FastLowerBound&lt;T&gt; lowerBound() {
-<span class="fc" id="L417">                        return lb;</span>
+<span class="fc" id="L409">                        return lb;</span>
                     }
 
                     @Override
                     public DominanceChecker&lt;T&gt; dominance() {
-<span class="fc" id="L422">                        return dominance;</span>
+<span class="fc" id="L414">                        return dominance;</span>
                     }
                 };
 
-<span class="fc" id="L426">        DebugUtil.checkFlbAdmissibility(toCheck, model, key -&gt; new AStarSolver&lt;&gt;(model, key));</span>
-<span class="fc" id="L427">    }</span>
+<span class="fc" id="L418">        DebugUtil.checkFlbAdmissibility(toCheck, model, key -&gt; new AStarSolver&lt;&gt;(model, key));</span>
+<span class="fc" id="L419">    }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

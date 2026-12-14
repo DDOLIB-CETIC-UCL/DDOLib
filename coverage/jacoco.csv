@@ -115,7 +115,7 @@ io.github.ddolib-cetic-ucl:ddolib,org.ddolib.common.frontier,CutSetType,0,15,0,0
 io.github.ddolib-cetic-ucl:ddolib,org.ddolib.common.frontier,SimpleFrontier,4,43,0,0,1,12,1,7,1,7
 io.github.ddolib-cetic-ucl:ddolib,org.ddolib.common.frontier,Frontier,0,7,0,2,0,1,0,2,0,1
 io.github.ddolib-cetic-ucl:ddolib,org.ddolib.common.frontier,SimpleFrontier.SubProblemComparator,0,31,0,2,0,5,0,3,0,2
-io.github.ddolib-cetic-ucl:ddolib,org.ddolib.layered.solving.astar.core.solver,AStarSolver,17,904,8,58,3,182,8,39,0,14
+io.github.ddolib-cetic-ucl:ddolib,org.ddolib.layered.solving.astar.core.solver,AStarSolver,17,897,7,57,3,180,7,39,0,14
 io.github.ddolib-cetic-ucl:ddolib,org.ddolib.layered.solving.astar.core.solver,AStarSolver.new Model() {...},0,18,0,0,0,4,0,4,0,4
 io.github.ddolib-cetic-ucl:ddolib,org.ddolib.examples.layered.maximumcoverage,MaxCoverDominance,22,0,0,0,7,0,3,0,3,0
 io.github.ddolib-cetic-ucl:ddolib,org.ddolib.examples.layered.maximumcoverage,MaxCoverRelax,0,70,0,4,0,20,0,5,0,3
@@ -204,7 +204,7 @@ io.github.ddolib-cetic-ucl:ddolib,org.ddolib.examples.layered.alp,RunwayState,8,
 io.github.ddolib-cetic-ucl:ddolib,org.ddolib.examples.layered.alp,ALPDecision,42,9,8,0,5,4,6,1,2,1
 io.github.ddolib-cetic-ucl:ddolib,org.ddolib.examples.layered.alp,ALPSchedule,0,15,0,0,0,1,0,1,0,1
 io.github.ddolib-cetic-ucl:ddolib,org.ddolib.examples.layered.alp,ALPFastLowerBound,0,94,0,10,0,18,0,7,0,2
-io.github.ddolib-cetic-ucl:ddolib,org.ddolib.nolayer.solving.astar.core.solver,AStarSolver,71,704,10,46,18,142,9,32,0,13
+io.github.ddolib-cetic-ucl:ddolib,org.ddolib.nolayer.solving.astar.core.solver,AStarSolver,71,704,10,46,18,141,9,32,0,13
 io.github.ddolib-cetic-ucl:ddolib,org.ddolib.nolayer.solving.astar.core.solver,SubProblem,28,46,1,1,3,13,3,7,2,7
 io.github.ddolib-cetic-ucl:ddolib,org.ddolib.nolayer.solving.astar.core.solver,AStarSolver.new Model() {...},0,18,0,0,0,4,0,4,0,4
 io.github.ddolib-cetic-ucl:ddolib,org.ddolib.examples.nolayer.knapsack,KSProblem,27,331,4,20,5,73,4,20,0,12
